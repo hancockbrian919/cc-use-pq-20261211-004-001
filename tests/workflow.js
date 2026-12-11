@@ -13,6 +13,8 @@ const roleFor = {
   register: 'warehouse',
   revise: 'warehouse',
   scan: 'warehouse',
+  claim: 'warehouse',
+  writeoff: 'warehouse',
   decide: 'customs',
   inspect: 'security',
   allocate: 'ramp',
@@ -44,6 +46,10 @@ export function operator(ledger, prefix = 'REQ') {
     outcome,
     reason: '清单核对记录 ' + line
   });
+  const claim = (id, observation, declaration, reason = '认领依据 ' + observation) =>
+    submit(id, 'claim', { observation, declaration, reason });
+  const writeoff = (id, observation, reason = '核销依据 ' + observation) =>
+    submit(id, 'writeoff', { observation, reason });
   const inspect = (id, method = 'xray', outcome = 'pass') => submit(id, 'inspect', {
     method,
     outcome,
@@ -61,7 +67,7 @@ export function operator(ledger, prefix = 'REQ') {
     receipt,
     flight
   });
-  return { command, submit, box, scan, decide, inspect, prepare, reserve, handOver };
+  return { command, submit, box, scan, claim, writeoff, decide, inspect, prepare, reserve, handOver };
 }
 
 export function refuses(action, errorCode, fields = {}) {

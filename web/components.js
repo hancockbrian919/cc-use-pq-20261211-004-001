@@ -1,5 +1,6 @@
 export const waitingNames = {
   scan: '待实扫',
+  'pending-claims': '待归属实扫核销',
   discrepancy: '实扫有差异',
   customs: '待清单查验',
   security: '待安检',

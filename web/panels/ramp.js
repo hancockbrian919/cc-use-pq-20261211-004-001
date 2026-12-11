@@ -1,4 +1,13 @@
-import { actionForm, facts, node, reason } from '../components.js';
+import { actionForm, facts, node, reason, waitingNames } from '../components.js';
+
+function observationText(observation) {
+  const state = observation.status === 'claimed'
+    ? '已认领至 ' + observation.target
+    : observation.status === 'writeoff' ? '已核销为重复采集' : '仍待处置';
+  const basis = observation.reason ? ' · ' + observation.reason + '（' + observation.actor + '）' : '';
+  return observation.id + ' · 设备 ' + observation.device + ' · 原始标签 ' + observation.label
+    + ' · ' + observation.units + ' 件 · ' + state + basis;
+}
 
 export function receiptView(receipt) {
   const panel = node('div');
@@ -11,6 +20,11 @@ export function receiptView(receipt) {
       ...receipt.lines.map(line => line.id + ' · ' + line.label + ' · ' + line.units + ' 件 · ' + line.checked.reason),
       '安检依据 ' + receipt.inspection.reason
     ]));
+  const observations = receipt.observations ?? receipt.scan?.observations ?? [];
+  if (Array.isArray(observations) && observations.length) {
+    panel.append(node('h3', '待归属观察认领核销依据'));
+    panel.append(facts(observations.map(observationText)));
+  }
   return panel;
 }
 
@@ -33,7 +47,10 @@ export async function render(parcel, context) {
     + ' · 剩余 ' + (flight.allowance - flight.grams) + ' g · 受限额度 '
     + (flight.controlledAllowance - flight.controlledGrams) + ' g')));
   if (!parcel.readiness.ready) {
-    panel.append(node('p', '等待全部清单查验和整箱安检通过。', 'note'));
+    const waiting = waitingNames[parcel.readiness.waiting] ?? parcel.readiness.waiting;
+    const extra = parcel.readiness.pendingObservations
+      ? '（' + parcel.readiness.pendingObservations + ' 条待归属观察未处置）' : '';
+    panel.append(node('p', '当前卡点：' + waiting + extra + '。全部观察处置、清单查验和整箱安检通过后才可预留。', 'note'));
     return panel;
   }
   panel.append(actionForm('预留航班', [{

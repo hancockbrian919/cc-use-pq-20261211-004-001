@@ -2,6 +2,10 @@ import { actionForm, facts, node, resultChoices, reason } from '../components.js
 
 const screeningMethods = [['xray', '通道判图'], ['manual', '人工复查']];
 
+function openObservationCount(parcel) {
+  return (parcel.scan?.observations ?? []).filter(observation => observation.status === 'open').length;
+}
+
 export function render(parcel, context) {
   const panel = node('div');
   const controlled = parcel.items.some(item => item.handling === 'controlled');
@@ -15,8 +19,19 @@ export function render(parcel, context) {
     ]));
   }
   if (parcel.stage !== 'open') return panel;
-  if (!parcel.scan || parcel.scan.discrepancies.length) {
-    panel.append(node('p', '先由仓内核对岗位提交一致的实扫记录。', 'note'));
+  if (!parcel.scan) {
+    panel.append(node('p', '先由仓内核对岗位提交实扫记录。', 'note'));
+    return panel;
+  }
+  const pending = openObservationCount(parcel);
+  if (pending > 0) {
+    panel.append(node('p',
+      '仍有 ' + pending + ' 条待归属观察未认领或核销；处置完毕前，整箱安检通过与航班预留均拦住。', 'danger'));
+    return panel;
+  }
+  const basis = parcel.basis;
+  if (basis && (!basis.linesMatch || !basis.weight.within)) {
+    panel.append(node('p', '确认件数或整箱总克重仍有差异，先由仓内核对处理。', 'note'));
     return panel;
   }
   panel.append(actionForm('保存安检', [

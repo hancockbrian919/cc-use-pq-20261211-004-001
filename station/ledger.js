@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { code, integer, text, choice, object, conflict, requireFact, notFound, roles } from '../freight/terms.js';
 import { register, revise, recordScan, declarationSummary } from '../freight/declarations.js';
 import { decideDeclaration, inspectParcel, readiness } from '../freight/checkpoint.js';
+import { claimObservation, writeOffObservation, openObservations, scanBasis } from '../freight/observations.js';
 import { allocate, release, dispatch, frozenHandoff, flightUsage, flightCatalog } from '../freight/ramp.js';
 
 const tables = String.raw`
@@ -33,6 +34,7 @@ const tables = String.raw`
 
 const permits = {
   register: 'warehouse', revise: 'warehouse', scan: 'warehouse',
+  claim: 'warehouse', writeoff: 'warehouse',
   decide: 'customs', inspect: 'security', allocate: 'ramp', release: 'ramp', dispatch: 'ramp'
 };
 
@@ -61,6 +63,7 @@ export function summary(parcel, version) {
     receipt: parcel.dispatch?.receipt ?? null,
     discrepancyCount: parcel.scan?.discrepancies.length ?? 0,
     pendingLines: load.pendingLines,
+    pendingObservations: openObservations(parcel).length,
     ...declarationSummary(parcel)
   };
 }
@@ -106,6 +109,8 @@ export class Ledger {
       case 'register': return register(input.parcel, data);
       case 'revise': return revise(current, data);
       case 'scan': return recordScan(current, data, role);
+      case 'claim': return claimObservation(current, data, role, stamp);
+      case 'writeoff': return writeOffObservation(current, data, role, stamp);
       case 'decide': return decideDeclaration(current, data, role);
       case 'inspect': return inspectParcel(current, data, role);
       case 'allocate': return allocate(current, data, this.flightParcels(data?.flight ?? ''));
@@ -136,7 +141,8 @@ export class Ledger {
       }
 
       const stamp = this.clock().toISOString();
-      const next = this.decide(row ? JSON.parse(row.json) : null, input, stamp);
+      const current = row ? JSON.parse(row.json) : null;
+      const next = this.decide(current, input, stamp);
       const version = (row?.version ?? 0) + 1;
       const record = summary(next, version);
       this.database.prepare(`
@@ -146,7 +152,14 @@ export class Ledger {
       `).run(next.id, version, next.stage, record.waiting, record.allocation, JSON.stringify(next));
 
       if (input.action === 'dispatch') this.saveReceipt(next);
-      const response = { parcel: record, stamp };
+      const invalidatedLines = (input.action === 'claim' || input.action === 'writeoff')
+        ? Object.keys(current?.decisions ?? {}).filter(id => !Object.hasOwn(next.decisions, id))
+        : [];
+      const response = {
+        parcel: record,
+        stamp,
+        ...(invalidatedLines.length ? { invalidatedLines } : {})
+      };
       const logged = this.database.prepare(`
         INSERT INTO journal(request,digest,parcel,version,role,action,stamp,response)
         VALUES (?,?,?,?,?,?,?,?)
@@ -174,7 +187,7 @@ export class Ledger {
     integer(limit, '每页容量', 1, 25);
     if (after) code(after, '翻页位置');
     if (waiting) choice(waiting, '待办范围',
-      ['scan', 'discrepancy', 'customs', 'security', 'ramp', 'allocated', 'dispatched']);
+      ['scan', 'pending-claims', 'discrepancy', 'customs', 'security', 'ramp', 'allocated', 'dispatched']);
     this.database.exec('BEGIN');
     try {
       const current = this.epoch();
@@ -199,7 +212,7 @@ export class Ledger {
     const row = this.versioned(code(id, '货箱'));
     if (!row) throw notFound('货箱');
     const parcel = JSON.parse(row.json);
-    return { ...parcel, version: row.version, readiness: readiness(parcel) };
+    return { ...parcel, version: row.version, readiness: readiness(parcel), basis: scanBasis(parcel) };
   }
 
   history(id, before = Number.MAX_SAFE_INTEGER) {

@@ -37,13 +37,22 @@ async function queue(continued = false, recovered = false) {
       : '当前范围没有货箱';
     if (recovered) status.textContent = '队列已更新，已返回第一页。' + status.textContent;
     const rows = data.records.map(parcel => {
-      const row = node('li', undefined, 'ticket');
+      const pending = parcel.waiting === 'pending-claims';
+      const row = node('li', undefined, 'ticket' + (pending ? ' ticket-pending' : ''));
       const select = button(parcel.id, () => {
         returnFocus = select;
         selectParcel(parcel.id, true);
       });
       select.setAttribute('aria-label', parcel.id);
-      select.append(node('small', waitingNames[parcel.waiting] + ' · ' + parcel.lines + ' 份清单'));
+      const idLabel = node('span', parcel.id, 'ticket-id');
+      const state = node('small', waitingNames[parcel.waiting] + ' · ' + parcel.lines + ' 份清单');
+      state.id = 'queue-state-' + parcel.id;
+      if (parcel.pendingObservations > 0) {
+        state.append(document.createTextNode(' '));
+        state.append(node('span', parcel.pendingObservations + ' 条待归属', 'pending-tag'));
+      }
+      select.replaceChildren(idLabel, state);
+      select.setAttribute('aria-describedby', state.id);
       row.append(select);
       return row;
     });

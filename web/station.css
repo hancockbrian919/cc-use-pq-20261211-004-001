@@ -50,7 +50,7 @@ main.frame {
 .section-head { justify-content: space-between; margin-bottom: 14px; align-items: center; }
 .filters { align-items: stretch; margin-bottom: 12px; }
 #find { flex: 3 1 200px; }
-.queue-filter { flex: 1 1 110px; }
+.queue-filter { flex: 1 1 150px; }
 .join { flex-wrap: nowrap; }
 .join input { min-width: 0; width: 100%; }
 button, select, input, textarea { font: inherit; }
@@ -93,6 +93,7 @@ textarea { resize: vertical; min-height: 86px; }
   gap: 10px;
 }
 .ticket button:hover { background: #edf6ed; }
+.ticket-id { flex: 0 0 auto; white-space: nowrap; font-size: 1.02rem; letter-spacing: -.01em; }
 .ticket small { color: #3d6059; text-align: right; font-weight: 500; }
 .tablist { margin: 14px 0; }
 .detail, .action {
@@ -112,6 +113,7 @@ textarea { resize: vertical; min-height: 86px; }
   main.frame { grid-template-columns: minmax(0, 1fr); padding-block: 16px; }
   .workspace { grid-row: 1; }
   .mast { padding-block: 15px; }
+  #find, .queue-filter { flex-basis: 100%; }
 }
 
 .queue-actions { margin: 0; }
@@ -119,3 +121,28 @@ textarea { resize: vertical; min-height: 86px; }
 .manifest-row small { text-align: right; }
 .manifest-selection { display: flex; gap: 10px; align-items: end; }
 .manifest-selection label { flex: 1; }
+
+.ticket-pending { border-top: 3px solid #b45309; background: #fffaf0; }
+.ticket-pending:hover { background: #fdf3df; }
+.ticket button small { min-width: 0; overflow-wrap: anywhere; }
+.pending-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #f6dfae;
+  color: #7c4400;
+  font-size: .76rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.obs-section { margin-top: 14px; }
+.obs-list p { margin: 3px 0 0; }
+.obs-open { color: #91240d; font-weight: 650; }
+.obs-done { color: #2f6b3a; }
+.fact-list li, .manifest-row { overflow-wrap: anywhere; }
+.manifest-row button { min-width: 0; }
+@media (max-width: 390px) {
+  .frame { width: calc(100% - 20px); }
+  .queue, .workspace { padding: 12px; }
+}

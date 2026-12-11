@@ -1,4 +1,5 @@
 import { code, integer, text, object, choice, conflict, requireFact, requireOpen, cargoClasses } from './terms.js';
+import { canonicalObservations } from './observations.js';
 
 const itemFields = ['id', 'label', 'units', 'grams', 'regime', 'handling'];
 
@@ -76,11 +77,12 @@ function measuredCounts(items, counts) {
 
 export function recordScan(parcel, input, actor) {
   requireOpen(parcel);
-  object(input, '复核扫描', ['seal', 'grams', 'counts']);
+  object(input, '复核扫描', ['seal', 'grams', 'counts'], ['observations']);
   const seal = code(input.seal, '扫码封签');
   const grams = integer(input.grams, '实测总克重', 1, 1000000);
   conflict(seal === parcel.seal, 'SEAL_MISMATCH', '实扫封签与本版申报不符');
   const counts = measuredCounts(parcel.items, input.counts);
+  const observations = canonicalObservations(input.observations);
   const discrepancies = parcel.items.flatMap((row, index) => {
     const measured = counts[index].units;
     return measured === row.units ? [] : [{ id: row.id, expected: row.units, measured }];
@@ -96,6 +98,7 @@ export function recordScan(parcel, input, actor) {
     seal,
     grams,
     counts,
+    observations,
     discrepancies,
     actor
   };

@@ -90,6 +90,7 @@ export function frozenHandoff(parcel) {
     grams: allocation.grams,
     handling: allocation.handling,
     lines: items.map(item => ({ ...item, checked: decisions[item.id] })),
+    observations: (scan?.observations ?? []).map(observation => ({ ...observation })),
     scan,
     inspection
   };
